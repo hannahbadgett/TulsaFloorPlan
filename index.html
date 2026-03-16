@@ -1,0 +1,716 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tulsa Custom Residence — Floor Plan Designer</title>
+<style>
+  /* ── Reset & Base ── */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; overflow: hidden; font-family: 'Segoe UI', system-ui, sans-serif; background: #1a1a1a; color: #f0ece4; }
+
+  /* ── App Shell ── */
+  #app { display: flex; flex-direction: column; height: 100vh; }
+
+  /* ── Toolbar Rows ── */
+  #toolbar { flex-shrink: 0; background: #242424; border-bottom: 1px solid #333; }
+  #row1 {
+    display: flex; align-items: center; gap: 2px; padding: 5px 10px;
+    border-bottom: 1px solid #2e2e2e; flex-wrap: nowrap; min-height: 38px;
+  }
+  #row2 {
+    display: flex; align-items: center; gap: 4px; padding: 3px 10px;
+    min-height: 30px; flex-wrap: nowrap;
+  }
+
+  /* ── Toolbar Groups ── */
+  .tg { display: flex; align-items: center; gap: 2px; flex-shrink: 0; }
+  .tg-label { font-size: 9px; color: #666; text-transform: uppercase; letter-spacing: .07em; margin-right: 2px; white-space: nowrap; }
+  .tdiv { width: 1px; height: 18px; background: #333; margin: 0 5px; flex-shrink: 0; }
+
+  /* ── Buttons ── */
+  .btn {
+    font-size: 10px; padding: 3px 8px; border: 1px solid #3a3a3a;
+    border-radius: 4px; background: #2e2e2e; color: #ccc;
+    cursor: pointer; white-space: nowrap; line-height: 1.4; transition: all .12s;
+  }
+  .btn:hover { background: #3a3a3a; color: #fff; border-color: #555; }
+  .btn.on { background: #e8d5a0; color: #1a1a1a; border-color: #c8b070; font-weight: 600; }
+  .btn.danger { color: #e06060; }
+  .btn.danger:hover { background: #3a1a1a; border-color: #c04040; color: #ff8080; }
+  .btn.gold { background: #b8860b; color: #fff; border-color: #8b6508; font-weight: 600; }
+  .btn.gold:hover { background: #d4a010; }
+  .btn.render-btn { background: linear-gradient(135deg, #2a4a6a, #1a3a5a); color: #a0c8e8; border-color: #3a5a7a; font-weight: 600; letter-spacing: .03em; }
+  .btn.render-btn:hover { background: linear-gradient(135deg, #3a5a7a, #2a4a6a); color: #c0d8f0; }
+
+  /* ── Zoom label ── */
+  #zl { font-size: 10px; color: #888; min-width: 34px; text-align: center; }
+
+  /* ── Cost display ── */
+  #cost-display { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+  #sfs { font-size: 11px; font-weight: 700; color: #e8d5a0; }
+  #csts { font-size: 10px; color: #888; }
+
+  /* ── Row 2 prop panel ── */
+  #r2-empty { font-size: 10px; color: #555; font-style: italic; }
+  #r2-props { display: none; align-items: center; gap: 4px; flex: 1; }
+  #r2-props .lbl { font-size: 9px; color: #666; white-space: nowrap; }
+  #r2-props input[type=text] {
+    width: 120px; font-size: 10px; padding: 2px 5px;
+    border: 1px solid #3a3a3a; border-radius: 3px;
+    background: #1e1e1e; color: #e0dcd4;
+  }
+  #r2-props input[type=text]:focus { outline: none; border-color: #a0c0e0; }
+  #r2-props select {
+    font-size: 10px; padding: 2px 3px; border: 1px solid #3a3a3a;
+    border-radius: 3px; background: #1e1e1e; color: #e0dcd4;
+  }
+
+  /* ── Body Layout ── */
+  #body { display: flex; flex: 1; overflow: hidden; }
+
+  /* ── Left Palette ── */
+  #palette {
+    width: 148px; min-width: 148px; background: #1e1e1e;
+    border-right: 1px solid #2e2e2e; display: flex; flex-direction: column; overflow: hidden;
+  }
+  #pal-header {
+    padding: 6px 8px; border-bottom: 1px solid #2e2e2e;
+    font-size: 9px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: .07em; color: #666;
+  }
+  #pal-list { flex: 1; overflow-y: auto; padding: 3px 5px; }
+  #pal-list::-webkit-scrollbar { width: 4px; }
+  #pal-list::-webkit-scrollbar-track { background: #1a1a1a; }
+  #pal-list::-webkit-scrollbar-thumb { background: #333; border-radius: 2px; }
+  .pal-section {
+    font-size: 8px; font-weight: 700; color: #555; text-transform: uppercase;
+    letter-spacing: .07em; padding: 6px 3px 2px;
+  }
+  .pal-item {
+    display: flex; align-items: center; gap: 5px; padding: 4px 6px;
+    margin: 1px 0; border: 1px solid #2a2a2a; border-radius: 4px;
+    cursor: grab; font-size: 10px; color: #bbb; background: #242424;
+    user-select: none; transition: all .1s;
+  }
+  .pal-item:hover { background: #2e2e2e; color: #fff; border-color: #444; }
+  .pal-item:active { cursor: grabbing; }
+  .pal-dot { width: 8px; height: 8px; border-radius: 2px; flex-shrink: 0; opacity: .8; }
+
+  /* ── Canvas Wrap ── */
+  #canvas-wrap { flex: 1; position: relative; overflow: hidden; }
+  #cv { display: block; cursor: default; }
+
+  /* ── Canvas Overlays ── */
+  #hint-bar {
+    position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%);
+    font-size: 9px; color: #888; background: rgba(20,20,20,0.88);
+    border: 1px solid #333; border-radius: 4px; padding: 3px 10px;
+    pointer-events: none; white-space: nowrap; z-index: 5;
+  }
+  #legend-box {
+    position: absolute; top: 10px; left: 10px;
+    font-size: 9px; color: #777; background: rgba(20,20,20,0.88);
+    border: 1px solid #2a2a2a; border-radius: 4px; padding: 5px 9px;
+    pointer-events: none; line-height: 2;
+  }
+
+  /* ── Render Overlay ── */
+  #render-overlay {
+    display: none; position: absolute; inset: 0;
+    background: rgba(0,0,0,0.92); z-index: 100;
+    align-items: center; justify-content: center;
+    flex-direction: column; gap: 12px;
+  }
+  #render-overlay.show { display: flex; }
+  #render-canvas {
+    border-radius: 4px; box-shadow: 0 20px 60px rgba(0,0,0,0.8);
+    max-width: 94vw; max-height: 78vh;
+  }
+  #render-btns { display: flex; gap: 8px; }
+  #render-title { font-size: 12px; color: #888; letter-spacing: .05em; text-transform: uppercase; }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ══ TOOLBAR ROW 1 ══ -->
+  <div id="toolbar">
+  <div id="row1">
+    <div class="tg">
+      <span class="tg-label">Tool</span>
+      <button class="btn on" data-t="sel">↖ Select</button>
+      <button class="btn" data-t="pan">✋ Pan</button>
+      <button class="btn" data-t="poly">⬡ Draw</button>
+      <button class="btn" data-t="door">⌐ Door</button>
+      <button class="btn" data-t="win">▭ Win</button>
+      <button class="btn danger" data-t="era">✕ Del</button>
+    </div>
+    <div class="tdiv"></div>
+    <div class="tg">
+      <button class="btn" id="b-minus">−</button>
+      <span id="zl">72%</span>
+      <button class="btn" id="b-plus">+</button>
+      <button class="btn" id="b-fit" title="Fit all rooms in view">⊙ Fit</button>
+    </div>
+    <div class="tdiv"></div>
+    <div class="tg">
+      <span class="tg-label">Phase</span>
+      <button class="btn on" data-ph="all">All</button>
+      <button class="btn" data-ph="1">1</button>
+      <button class="btn" data-ph="2">2</button>
+      <button class="btn" data-ph="3">3</button>
+    </div>
+    <div class="tdiv"></div>
+    <div id="cost-display">
+      <span id="sfs">0 sf</span>
+      <span id="csts">$0K–$0K · @$200–260/sf Tulsa</span>
+    </div>
+    <div class="tdiv"></div>
+    <div class="tg" style="margin-left:auto; gap:5px;">
+      <button class="btn" id="b-save" title="Save layout to JSON file">💾 Save</button>
+      <button class="btn" id="b-load" title="Load layout from JSON file">📂 Load</button>
+      <input type="file" id="file-input" accept=".json" style="display:none">
+      <button class="btn" id="b-png">📷 PNG</button>
+      <button class="btn render-btn" id="b-render">✦ Render Floor Plan</button>
+    </div>
+  </div>
+
+  <!-- ══ TOOLBAR ROW 2 — Selected Room Properties ══ -->
+  <div id="row2">
+    <span class="tg-label">Selected:</span>
+    <span id="r2-empty">← click any room to edit its properties</span>
+    <div id="r2-props">
+      <span class="lbl">Name:</span>
+      <input type="text" id="p-name" placeholder="Room name">
+      <div class="tdiv"></div>
+      <span class="lbl">Phase:</span>
+      <select id="p-phase">
+        <option value="1">1 — Main build</option>
+        <option value="2">2 — Pool / outdoor</option>
+        <option value="3">3 — Specialty finish</option>
+      </select>
+      <div class="tdiv"></div>
+      <span class="lbl">Count sf:</span>
+      <select id="p-count">
+        <option value="1">✓ Conditioned</option>
+        <option value="0">✗ Unconditioned</option>
+      </select>
+      <div class="tdiv"></div>
+      <span class="lbl">Rotate:</span>
+      <button class="btn" id="b-rot45" title="Rotate 45°">↻ 45°</button>
+      <button class="btn" id="b-rot15" title="Rotate 15°">↻ 15°</button>
+      <button class="btn" id="b-rot-ccw" title="Rotate -15°">↺ 15°</button>
+      <button class="btn" id="b-rot-free" title="Toggle free vs snapped rotation on drag">⟳ Free: OFF</button>
+      <div class="tdiv"></div>
+      <button class="btn danger" id="b-del">🗑 Delete</button>
+    </div>
+  </div>
+  </div><!-- end toolbar -->
+
+  <!-- ══ BODY ══ -->
+  <div id="body">
+
+    <!-- ── Left Palette ── -->
+    <div id="palette">
+      <div id="pal-header">Rooms — drag to canvas</div>
+      <div id="pal-list">
+        <div class="pal-section">Master Wing</div>
+        <div class="pal-item" draggable="true" data-n="Master Bedroom"   data-c="#c8a878" data-w="264" data-h="288"><span class="pal-dot" style="background:#c8a878"></span>Master Bedroom</div>
+        <div class="pal-item" draggable="true" data-n="Master Bath"      data-c="#8ab89a" data-w="192" data-h="180"><span class="pal-dot" style="background:#8ab89a"></span>Master Bath</div>
+        <div class="pal-item" draggable="true" data-n="Master Closet"    data-c="#c8b898" data-w="192" data-h="144"><span class="pal-dot" style="background:#c8b898"></span>Master Closet</div>
+        <div class="pal-item" draggable="true" data-n="Master Laundry"   data-c="#7898a8" data-w="120" data-h="120"><span class="pal-dot" style="background:#7898a8"></span>Master Laundry</div>
+
+        <div class="pal-section">Guest Wing</div>
+        <div class="pal-item" draggable="true" data-n="Bedroom 2"        data-c="#7898b8" data-w="216" data-h="228"><span class="pal-dot" style="background:#7898b8"></span>Bedroom 2</div>
+        <div class="pal-item" draggable="true" data-n="Bedroom 3"        data-c="#7898b8" data-w="216" data-h="228"><span class="pal-dot" style="background:#7898b8"></span>Bedroom 3</div>
+        <div class="pal-item" draggable="true" data-n="Bedroom 4"        data-c="#7898b8" data-w="204" data-h="216"><span class="pal-dot" style="background:#7898b8"></span>Bedroom 4</div>
+        <div class="pal-item" draggable="true" data-n="Jack & Jill Bath" data-c="#6a9880" data-w="192" data-h="144"><span class="pal-dot" style="background:#6a9880"></span>Jack &amp; Jill Bath</div>
+        <div class="pal-item" draggable="true" data-n="Hall Bath"        data-c="#6a9880" data-w="120" data-h="144"><span class="pal-dot" style="background:#6a9880"></span>Hall Bath</div>
+        <div class="pal-item" draggable="true" data-n="Guest Laundry"    data-c="#5888a0" data-w="84"  data-h="120"><span class="pal-dot" style="background:#5888a0"></span>Guest Laundry</div>
+
+        <div class="pal-section">Common</div>
+        <div class="pal-item" draggable="true" data-n="Living Room"      data-c="#b0a080" data-w="360" data-h="312"><span class="pal-dot" style="background:#b0a080"></span>Living Room</div>
+        <div class="pal-item" draggable="true" data-n="Kitchen"          data-c="#c8b060" data-w="288" data-h="240"><span class="pal-dot" style="background:#c8b060"></span>Kitchen</div>
+        <div class="pal-item" draggable="true" data-n="Butler's Pantry"  data-c="#b89848" data-w="168" data-h="168"><span class="pal-dot" style="background:#b89848"></span>Butler's Pantry</div>
+        <div class="pal-item" draggable="true" data-n="Entry"            data-c="#909090" data-w="168" data-h="156"><span class="pal-dot" style="background:#909090"></span>Entry</div>
+        <div class="pal-item" draggable="true" data-n="Powder Bath"      data-c="#5a8870" data-w="96"  data-h="108"><span class="pal-dot" style="background:#5a8870"></span>Powder Bath</div>
+        <div class="pal-item" draggable="true" data-n="Hallway"          data-c="#707070" data-w="288" data-h="72" ><span class="pal-dot" style="background:#707070"></span>Hallway</div>
+
+        <div class="pal-section">Specialty</div>
+        <div class="pal-item" draggable="true" data-n="Bourbon Room"     data-c="#a87830" data-w="240" data-h="216"><span class="pal-dot" style="background:#a87830"></span>Bourbon Room</div>
+        <div class="pal-item" draggable="true" data-n="Home Office"      data-c="#808888" data-w="144" data-h="120"><span class="pal-dot" style="background:#808888"></span>Home Office</div>
+        <div class="pal-item" draggable="true" data-n="Fitness Area"     data-c="#7878a8" data-w="240" data-h="216"><span class="pal-dot" style="background:#7878a8"></span>Fitness Area</div>
+        <div class="pal-item" draggable="true" data-n="Mudroom"          data-c="#887860" data-w="192" data-h="144"><span class="pal-dot" style="background:#887860"></span>Mudroom</div>
+
+        <div class="pal-section">Service</div>
+        <div class="pal-item" draggable="true" data-n="3-Car Garage"     data-c="#606060" data-w="480" data-h="288"><span class="pal-dot" style="background:#606060"></span>3-Car Garage</div>
+        <div class="pal-item" draggable="true" data-n="Storm Shelter"    data-c="#585858" data-w="120" data-h="120"><span class="pal-dot" style="background:#585858"></span>Storm Shelter</div>
+
+        <div class="pal-section">Outdoor — Ph 2/3</div>
+        <div class="pal-item" draggable="true" data-n="Covered Patio"    data-c="#507850" data-w="360" data-h="240"><span class="pal-dot" style="background:#507850"></span>Covered Patio</div>
+        <div class="pal-item" draggable="true" data-n="Pool"             data-c="#2060a0" data-w="360" data-h="240"><span class="pal-dot" style="background:#2060a0"></span>Pool</div>
+        <div class="pal-item" draggable="true" data-n="Spa / Hot Tub"    data-c="#306888" data-w="120" data-h="120"><span class="pal-dot" style="background:#306888"></span>Spa / Hot Tub</div>
+        <div class="pal-item" draggable="true" data-n="Outdoor Kitchen"  data-c="#806838" data-w="240" data-h="144"><span class="pal-dot" style="background:#806838"></span>Outdoor Kitchen</div>
+        <div class="pal-item" draggable="true" data-n="Guest Cottage"    data-c="#906828" data-w="312" data-h="288"><span class="pal-dot" style="background:#906828"></span>Guest Cottage</div>
+        <div class="pal-item" draggable="true" data-n="Outdoor Shower"   data-c="#408060" data-w="84"  data-h="84" ><span class="pal-dot" style="background:#408060"></span>Outdoor Shower</div>
+      </div>
+    </div>
+
+    <!-- ── Canvas Area ── -->
+    <div id="canvas-wrap">
+      <canvas id="cv"></canvas>
+
+      <div id="legend-box">
+        ● Blue = drag corner to reshape (any angle)<br>
+        ○ Dashed = drag to split edge &amp; add vertex<br>
+        ⊙ Orange = drag to rotate<br>
+        Space + drag = pan &nbsp;·&nbsp; Scroll = zoom
+      </div>
+
+      <div id="hint-bar">↖ Select a room · drag blue ● to reshape · drag orange ⊙ to rotate · Space+drag to pan</div>
+
+      <!-- Render overlay -->
+      <div id="render-overlay">
+        <div id="render-title">Floor Plan Render — Ready to Download</div>
+        <canvas id="render-canvas"></canvas>
+        <div id="render-btns">
+          <button class="btn gold" id="b-render-dl">⬇ Download as PNG</button>
+          <button class="btn" id="b-render-close">✕ Close</button>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- end body -->
+</div><!-- end app -->
+
+<script>
+(function () {
+'use strict';
+const SC = 12, GR = 20;
+let sc = 0.72, panX = 80, panY = 80;
+let tool = 'sel', phase = 'all', sel = null;
+let rooms = [], markers = [];
+let ds = null, polyPts = [], drawPoly = false;
+let mX = 0, mY = 0, spaceDown = false, rotFree = false;
+
+const cv   = document.getElementById('cv');
+const ctx  = cv.getContext('2d');
+const wrap = document.getElementById('canvas-wrap');
+
+const uid  = () => Math.random().toString(36).slice(2);
+const snap = v  => Math.round(v / GR) * GR;
+const tw   = (cx, cy) => ({ x: (cx - panX) / sc, y: (cy - panY) / sc });
+const tc   = (wx, wy) => ({ x: wx * sc + panX,    y: wy * sc + panY   });
+const ftp  = f  => Math.round(f * SC);
+
+function mkRoom(n, c, xFt, yFt, wFt, hFt, p, cnt) {
+  const w = ftp(wFt), h = ftp(hFt);
+  return { id: uid(), n, c, ox: ftp(xFt), oy: ftp(yFt), pts: [{x:0,y:0},{x:w,y:0},{x:w,y:h},{x:0,y:h}], p: p||1, cnt: cnt!==false };
+}
+
+const L=6, T=26, MW=33, GX=L+MW+28;
+rooms = [
+  mkRoom('3-Car Garage',     '#606060', L,       T-24,  40, 24, 1, false),
+  mkRoom('Entry',            '#909090', L+12,    T,     14, 13, 1),
+  mkRoom('Living Room',      '#b0a080', L+12,    T+13,  30, 26, 1),
+  mkRoom('Kitchen',          '#c8b060', L+42,    T,     24, 20, 1),
+  mkRoom("Butler's Pantry",  '#b89848', L+42,    T+20,  14, 14, 1),
+  mkRoom('Hallway',          '#707070', L+22,    T+26,  18,  6, 1),
+  mkRoom('Powder Bath',      '#5a8870', L+4,     T+22,   8,  9, 1),
+  mkRoom('Master Bedroom',   '#c8a878', L,       T+32,  22, 24, 1),
+  mkRoom('Master Bath',      '#8ab89a', L,       T+56,  16, 15, 1),
+  mkRoom('Master Closet',    '#c8b898', L+22,    T+32,  12, 16, 1),
+  mkRoom('Master Laundry',   '#7898a8', L+16,    T+56,  10, 10, 1),
+  mkRoom('Mudroom',          '#887860', L+22,    T+48,  10, 10, 1),
+  mkRoom('Home Office',      '#808888', L,       T+71,  12, 10, 1),
+  mkRoom('Bourbon Room',     '#a87830', L+12,    T+71,  20, 15, 3),
+  mkRoom('Bedroom 2',        '#7898b8', GX,      T+32,  18, 19, 1),
+  mkRoom('Bedroom 3',        '#7898b8', GX,      T+51,  18, 19, 1),
+  mkRoom('Bedroom 4',        '#7898b8', GX+18,   T+32,  17, 19, 1),
+  mkRoom('Jack & Jill Bath', '#6a9880', GX+18,   T+51,  10, 13, 1),
+  mkRoom('Hall Bath',        '#6a9880', GX+28,   T+51,   7, 13, 1),
+  mkRoom('Hallway',          '#707070', GX+18,   T+64,  17,  6, 1),
+  mkRoom('Guest Laundry',    '#5888a0', GX+28,   T+38,   7, 10, 1),
+  mkRoom('Covered Patio',    '#507850', L+MW,    T+32,  28, 15, 2, false),
+  mkRoom('Pool',             '#2060a0', L+MW,    T+47,  28, 23, 2, false),
+];
+
+function polyArea(pts) { let a=0; for(let i=0;i<pts.length;i++){const j=(i+1)%pts.length;a+=pts[i].x*pts[j].y-pts[j].x*pts[i].y;} return Math.abs(a/2); }
+function polyCen(r) { let cx=0,cy=0; r.pts.forEach(p=>{cx+=p.x;cy+=p.y;}); return {x:cx/r.pts.length+r.ox,y:cy/r.pts.length+r.oy}; }
+function polyBB(r) { const ax=r.pts.map(p=>p.x+r.ox),ay=r.pts.map(p=>p.y+r.oy); return {x:Math.min(...ax),y:Math.min(...ay),x2:Math.max(...ax),y2:Math.max(...ay)}; }
+function pointInPoly(tx,ty,r) { let ins=false; for(let i=0,j=r.pts.length-1;i<r.pts.length;j=i++){const xi=r.pts[i].x+r.ox,yi=r.pts[i].y+r.oy,xj=r.pts[j].x+r.ox,yj=r.pts[j].y+r.oy;if(((yi>ty)!==(yj>ty))&&(tx<(xj-xi)*(ty-yi)/(yj-yi)+xi))ins=!ins;} return ins; }
+function hitRoom(cx,cy) { const w=tw(cx,cy); for(let i=rooms.length-1;i>=0;i--) if(pointInPoly(w.x,w.y,rooms[i])) return rooms[i]; return null; }
+function hitVertex(r,cx,cy) { const rad=11/sc; for(let i=0;i<r.pts.length;i++){const p=r.pts[i];if(Math.hypot(p.x+r.ox-(cx-panX)/sc,p.y+r.oy-(cy-panY)/sc)<rad)return i;} return -1; }
+function hitEdgeMid(r,cx,cy) { const rad=8/sc,wx=(cx-panX)/sc,wy=(cy-panY)/sc; for(let i=0;i<r.pts.length;i++){const a=r.pts[i],b=r.pts[(i+1)%r.pts.length];if(Math.hypot((a.x+b.x)/2+r.ox-wx,(a.y+b.y)/2+r.oy-wy)<rad)return i;} return -1; }
+function rotHandle(r) { const cn=polyCen(r),b=polyBB(r); return tc(cn.x,b.y-22/sc); }
+function hitRotHandle(r,cx,cy) { const h=rotHandle(r); return Math.hypot(cx-h.x,cy-h.y)<13; }
+function rotatePts(pts,ang) { let cx=0,cy=0; pts.forEach(p=>{cx+=p.x;cy+=p.y;}); cx/=pts.length;cy/=pts.length; return pts.map(p=>{const dx=p.x-cx,dy=p.y-cy;return{x:Math.round(dx*Math.cos(ang)-dy*Math.sin(ang)+cx),y:Math.round(dx*Math.sin(ang)+dy*Math.cos(ang)+cy)};}); }
+
+function wrapText(c,text,cx,y,maxW,lineH) {
+  const words=text.split(' '); let line='',lines=[];
+  for(const w of words){const test=line?line+' '+w:w;if(c.measureText(test).width>maxW&&line){lines.push(line);line=w;}else line=test;}
+  lines.push(line);
+  const sy=y-(lines.length-1)*lineH/2;
+  lines.forEach((l,i)=>c.fillText(l,cx,sy+i*lineH));
+}
+
+function draw() {
+  const W=cv.width,H=cv.height;
+  ctx.clearRect(0,0,W,H);
+  ctx.fillStyle='#1a1a1a'; ctx.fillRect(0,0,W,H);
+
+  const gs=GR*sc, gox=((panX%gs)+gs)%gs, goy=((panY%gs)+gs)%gs;
+  ctx.save(); ctx.strokeStyle='rgba(255,255,255,0.04)'; ctx.lineWidth=0.5;
+  for(let x=gox;x<W;x+=gs){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke();}
+  for(let y=goy;y<H;y+=gs){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();}
+  ctx.restore();
+
+  const vis=rooms.filter(r=>phase==='all'||String(r.p)===phase);
+  vis.forEach(r=>drawRoom(r));
+  markers.forEach(m=>drawMarker(m));
+
+  if(drawPoly&&polyPts.length>0){
+    const sw=tw(mX,mY),all=[...polyPts,{x:snap(sw.x),y:snap(sw.y)}];
+    ctx.save(); ctx.strokeStyle='rgba(80,160,255,0.7)'; ctx.fillStyle='rgba(80,160,255,0.06)'; ctx.lineWidth=1.5; ctx.setLineDash([5,4]);
+    ctx.beginPath(); const p0=tc(all[0].x,all[0].y); ctx.moveTo(p0.x,p0.y);
+    for(let i=1;i<all.length;i++){const p=tc(all[i].x,all[i].y);ctx.lineTo(p.x,p.y);}
+    ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.setLineDash([]);
+    polyPts.forEach(p=>{const c=tc(p.x,p.y);ctx.fillStyle='#5090ff';ctx.beginPath();ctx.arc(c.x,c.y,4,0,Math.PI*2);ctx.fill();});
+    ctx.restore();
+  }
+
+  drawCompass(W-48,48);
+  drawScaleBar(16,H-20);
+  updateCost(vis);
+}
+
+function drawRoom(r) {
+  const isSel=sel===r;
+  const cpts=r.pts.map(p=>tc(p.x+r.ox,p.y+r.oy));
+  ctx.save();
+  ctx.beginPath(); ctx.moveTo(cpts[0].x,cpts[0].y);
+  for(let i=1;i<cpts.length;i++) ctx.lineTo(cpts[i].x,cpts[i].y);
+  ctx.closePath();
+  ctx.fillStyle=hexToRgba(r.c,r.cnt?0.35:0.18); ctx.fill();
+  if(!r.cnt){
+    ctx.save(); ctx.clip(); ctx.strokeStyle='rgba(255,255,255,0.05)'; ctx.lineWidth=0.5;
+    const b=polyBB(r),tl=tc(b.x,b.y),br=tc(b.x2,b.y2);
+    for(let d=0;d<(br.x-tl.x+br.y-tl.y);d+=16){ctx.beginPath();ctx.moveTo(tl.x+d,tl.y);ctx.lineTo(tl.x,tl.y+d);ctx.stroke();}
+    ctx.restore();
+  }
+  ctx.strokeStyle=isSel?'#4a90e8':(r.cnt?hexToRgba(r.c,0.9):'rgba(255,255,255,0.2)');
+  ctx.lineWidth=isSel?2.5:1.5; ctx.lineJoin='miter'; ctx.stroke();
+  ctx.restore();
+
+  const cn=polyCen(r),cc=tc(cn.x,cn.y),b=polyBB(r);
+  const wpx=(b.x2-b.x)*sc,hpx=(b.y2-b.y)*sc,fs=Math.max(8,Math.min(12,wpx/10));
+  ctx.save(); ctx.textAlign='center';
+  if(wpx>32&&hpx>16){
+    ctx.fillStyle='rgba(255,255,255,0.88)'; ctx.font=`600 ${fs}px 'Segoe UI',sans-serif`;
+    wrapText(ctx,r.n,cc.x,cc.y-(hpx>38?fs*0.6:0),wpx-8,fs*1.4);
+    if(hpx>38){
+      ctx.fillStyle='rgba(255,255,255,0.42)'; ctx.font=`400 ${Math.max(7,fs-2)}px sans-serif`;
+      ctx.fillText(Math.round(polyArea(r.pts)/(SC*SC))+' sf',cc.x,cc.y+fs*1.45);
+    }
+  }
+  if(phase==='all'&&wpx>24){
+    const tl=tc(b.x,b.y); ctx.fillStyle='rgba(255,255,255,0.2)'; ctx.font='400 7px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('P'+r.p,tl.x+3,tl.y+9);
+  }
+  ctx.restore();
+
+  if(isSel){
+    r.pts.forEach(p=>{
+      const c=tc(p.x+r.ox,p.y+r.oy);
+      ctx.save(); ctx.fillStyle='rgba(74,144,232,0.15)'; ctx.beginPath(); ctx.arc(c.x,c.y,14,0,Math.PI*2); ctx.fill();
+      ctx.fillStyle='#4a90e8'; ctx.strokeStyle='#fff'; ctx.lineWidth=2;
+      ctx.beginPath(); ctx.arc(c.x,c.y,7,0,Math.PI*2); ctx.fill(); ctx.stroke(); ctx.restore();
+    });
+    r.pts.forEach((p,i)=>{
+      const bp=r.pts[(i+1)%r.pts.length],c=tc((p.x+bp.x)/2+r.ox,(p.y+bp.y)/2+r.oy);
+      ctx.save(); ctx.strokeStyle='rgba(74,144,232,0.55)'; ctx.lineWidth=1.5; ctx.setLineDash([3,3]);
+      ctx.beginPath(); ctx.arc(c.x,c.y,6,0,Math.PI*2); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle='rgba(74,144,232,0.5)'; ctx.beginPath(); ctx.arc(c.x,c.y,2.5,0,Math.PI*2); ctx.fill(); ctx.restore();
+    });
+    const rh=rotHandle(r),cn2=polyCen(r),cc2=tc(cn2.x,cn2.y);
+    ctx.save();
+    ctx.strokeStyle='rgba(210,130,0,0.4)'; ctx.lineWidth=1; ctx.setLineDash([2,3]);
+    ctx.beginPath(); ctx.moveTo(cc2.x,rh.y+12); ctx.lineTo(cc2.x,cc2.y); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle='rgba(210,130,0,0.18)'; ctx.beginPath(); ctx.arc(rh.x,rh.y,12,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle='#d08010'; ctx.strokeStyle='#fff'; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.arc(rh.x,rh.y,7,0,Math.PI*2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle='#fff'; ctx.font='bold 11px sans-serif'; ctx.textAlign='center'; ctx.fillText('⟳',rh.x,rh.y+4);
+    ctx.restore();
+    const bb=polyBB(r),tlc=tc(bb.x,bb.y);
+    ctx.save(); ctx.fillStyle='rgba(255,255,255,0.65)'; ctx.font='9px sans-serif'; ctx.textAlign='left';
+    ctx.fillText(`${((bb.x2-bb.x)/SC).toFixed(0)}' × ${((bb.y2-bb.y)/SC).toFixed(0)}' = ${Math.round(polyArea(r.pts)/(SC*SC))} sf`,tlc.x+2,tlc.y-5);
+    ctx.restore();
+  }
+}
+
+function drawMarker(m) {
+  const c=tc(m.x,m.y); ctx.save();
+  if(m.t==='door'){
+    ctx.strokeStyle='rgba(255,255,255,0.75)'; ctx.fillStyle='#1a1a1a'; ctx.lineWidth=1.5;
+    ctx.beginPath(); ctx.arc(c.x,c.y,16,0,Math.PI/2); ctx.lineTo(c.x,c.y); ctx.closePath(); ctx.fill(); ctx.stroke();
+  } else {
+    ctx.strokeStyle='rgba(100,160,230,0.85)'; ctx.lineWidth=2.5;
+    ctx.beginPath(); ctx.moveTo(c.x-22,c.y); ctx.lineTo(c.x+22,c.y); ctx.stroke();
+    ctx.lineWidth=1;
+    [[-11],[11]].forEach(([dx])=>{ctx.beginPath();ctx.moveTo(c.x+dx,c.y-6);ctx.lineTo(c.x+dx,c.y+6);ctx.stroke();});
+  }
+  ctx.restore();
+}
+
+function drawCompass(cx,cy) {
+  ctx.save(); ctx.strokeStyle=ctx.fillStyle='rgba(255,255,255,0.3)'; ctx.lineWidth=0.75;
+  ctx.beginPath(); ctx.arc(cx,cy,16,0,Math.PI*2); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(cx,cy-13); ctx.lineTo(cx-3.5,cy+5); ctx.lineTo(cx,cy+2); ctx.lineTo(cx+3.5,cy+5); ctx.closePath(); ctx.fill();
+  ctx.font='bold 9px sans-serif'; ctx.textAlign='center';
+  ctx.fillStyle='rgba(255,255,255,0.7)'; ctx.fillText('N',cx,cy-18);
+  ctx.fillStyle='rgba(255,255,255,0.2)';
+  ctx.fillText('S',cx,cy+28); ctx.textAlign='right'; ctx.fillText('W',cx-19,cy+5); ctx.textAlign='left'; ctx.fillText('E',cx+19,cy+5);
+  ctx.restore();
+}
+
+function drawScaleBar(x,y) {
+  const bp=GR*sc*10,bf=Math.round(10*GR/SC);
+  ctx.save(); ctx.strokeStyle=ctx.fillStyle='rgba(255,255,255,0.3)'; ctx.lineWidth=1.5;
+  ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x+bp,y); ctx.stroke();
+  [[x,y],[x+bp,y]].forEach(([px2,py2])=>{ctx.beginPath();ctx.moveTo(px2,py2-4);ctx.lineTo(px2,py2+4);ctx.stroke();});
+  ctx.font='9px sans-serif'; ctx.textAlign='center'; ctx.fillText(bf+"'",x+bp/2,y-6);
+  ctx.restore();
+}
+
+function hexToRgba(hex,a) {
+  const r=parseInt(hex.slice(1,3),16),g=parseInt(hex.slice(3,5),16),b=parseInt(hex.slice(5,7),16);
+  return `rgba(${r},${g},${b},${a})`;
+}
+
+function updateCost(vis) {
+  const sf=Math.round(vis.filter(r=>r.cnt).reduce((s,r)=>s+polyArea(r.pts)/(SC*SC),0));
+  document.getElementById('sfs').textContent=sf.toLocaleString()+' sf';
+  document.getElementById('csts').textContent='$'+Math.round(sf*200/1000)+'K–$'+Math.round(sf*260/1000)+'K · @$200–260/sf Tulsa';
+}
+
+function renderFloorPlan() {
+  const rc=document.getElementById('render-canvas'),overlay=document.getElementById('render-overlay');
+  const RW=1100,RH=820,PAD=70;
+  rc.width=RW; rc.height=RH;
+  const rx=rc.getContext('2d');
+  let mnx=1e9,mny=1e9,mxx=-1e9,mxy=-1e9;
+  rooms.forEach(r=>r.pts.forEach(p=>{mnx=Math.min(mnx,p.x+r.ox);mny=Math.min(mny,p.y+r.oy);mxx=Math.max(mxx,p.x+r.ox);mxy=Math.max(mxy,p.y+r.oy);}));
+  const rsc=Math.min((RW-PAD*2)/(mxx-mnx),(RH-PAD-100)/(mxy-mny));
+  const rpx=PAD-mnx*rsc,rpy=PAD+45-mny*rsc;
+  const rtc=(wx,wy)=>({x:wx*rsc+rpx,y:wy*rsc+rpy});
+  rx.fillStyle='#f8f5ef'; rx.fillRect(0,0,RW,RH);
+  rx.strokeStyle='rgba(0,0,0,0.04)'; rx.lineWidth=0.5;
+  const rgs=GR*rsc;
+  for(let x=((rpx%rgs)+rgs)%rgs;x<RW;x+=rgs){rx.beginPath();rx.moveTo(x,0);rx.lineTo(x,RH);rx.stroke();}
+  for(let y=((rpy%rgs)+rgs)%rgs;y<RH;y+=rgs){rx.beginPath();rx.moveTo(0,y);rx.lineTo(RW,y);rx.stroke();}
+  rooms.forEach(r=>{
+    const cpts=r.pts.map(p=>rtc(p.x+r.ox,p.y+r.oy));
+    rx.save(); rx.beginPath(); rx.moveTo(cpts[0].x,cpts[0].y);
+    for(let i=1;i<cpts.length;i++) rx.lineTo(cpts[i].x,cpts[i].y);
+    rx.closePath();
+    rx.fillStyle=hexToRgba(r.c,r.cnt?0.18:0.08); rx.fill();
+    rx.strokeStyle=r.cnt?'#2a2520':'#aaa8a0'; rx.lineWidth=r.cnt?4:1.5; rx.lineJoin='miter'; rx.lineCap='square'; rx.stroke();
+    rx.restore();
+    const cn=polyCen(r),cc=rtc(cn.x,cn.y),b=polyBB(r);
+    const wpx=(b.x2-b.x)*rsc,hpx=(b.y2-b.y)*rsc,fs=Math.max(9,Math.min(14,wpx/9));
+    if(wpx>44&&hpx>22){
+      rx.save(); rx.textAlign='center'; rx.fillStyle='#2a2520'; rx.font=`600 ${fs}px 'Segoe UI',Georgia,sans-serif`;
+      wrapText(rx,r.n,cc.x,cc.y-(hpx>50?fs*0.65:0),wpx-10,fs*1.4);
+      if(hpx>50){rx.fillStyle='rgba(0,0,0,0.38)';rx.font=`400 ${Math.max(8,fs-3)}px sans-serif`;rx.fillText(Math.round(polyArea(r.pts)/(SC*SC))+' sf',cc.x,cc.y+fs*1.5);}
+      rx.restore();
+    }
+  });
+  markers.forEach(m=>{
+    const c=rtc(m.x,m.y); rx.save();
+    if(m.t==='door'){rx.strokeStyle='#2a2520';rx.fillStyle='#f8f5ef';rx.lineWidth=2;rx.beginPath();rx.arc(c.x,c.y,20,0,Math.PI/2);rx.lineTo(c.x,c.y);rx.closePath();rx.fill();rx.stroke();}
+    else{rx.strokeStyle='rgba(60,110,180,0.9)';rx.lineWidth=3.5;rx.beginPath();rx.moveTo(c.x-25,c.y);rx.lineTo(c.x+25,c.y);rx.stroke();rx.lineWidth=1;[[-12],[12]].forEach(([dx])=>{rx.beginPath();rx.moveTo(c.x+dx,c.y-7);rx.lineTo(c.x+dx,c.y+7);rx.stroke();});}
+    rx.restore();
+  });
+  const ccx=RW-65,ccy=100;
+  rx.save(); rx.strokeStyle=rx.fillStyle='rgba(0,0,0,0.45)'; rx.lineWidth=1;
+  rx.beginPath(); rx.arc(ccx,ccy,20,0,Math.PI*2); rx.stroke();
+  rx.beginPath(); rx.moveTo(ccx,ccy-17); rx.lineTo(ccx-4,ccy+6); rx.lineTo(ccx,ccy+3); rx.lineTo(ccx+4,ccy+6); rx.closePath(); rx.fill();
+  rx.font='bold 11px serif'; rx.textAlign='center'; rx.fillText('N',ccx,ccy-22);
+  rx.fillStyle='rgba(0,0,0,0.25)'; rx.fillText('S',ccx,ccy+34); rx.textAlign='right'; rx.fillText('W',ccx-23,ccy+5); rx.textAlign='left'; rx.fillText('E',ccx+23,ccy+5);
+  rx.restore();
+  rx.save();
+  rx.fillStyle='#1a1a16'; rx.font='bold 18px Georgia,serif'; rx.textAlign='left'; rx.fillText('Tulsa Custom Residence',16,28);
+  rx.font='12px "Segoe UI",sans-serif'; rx.fillStyle='#666'; rx.fillText('Conceptual Floor Plan — Not for Construction',16,46);
+  const sf2=Math.round(rooms.filter(r=>r.cnt).reduce((s,r)=>s+polyArea(r.pts)/(SC*SC),0));
+  rx.fillText(`Conditioned: ${sf2.toLocaleString()} sf  ·  Phase 1 est: $${Math.round(sf2*200/1000)}K–$${Math.round(sf2*260/1000)}K  ·  Tulsa, OK`,16,62);
+  const sbp=GR*rsc*10,sbf=Math.round(10*GR/SC);
+  rx.strokeStyle='#555'; rx.lineWidth=2;
+  rx.beginPath(); rx.moveTo(16,RH-18); rx.lineTo(16+sbp,RH-18); rx.stroke();
+  [[16,RH-18],[16+sbp,RH-18]].forEach(([x,y])=>{rx.beginPath();rx.moveTo(x,y-5);rx.lineTo(x,y+5);rx.stroke();});
+  rx.fillStyle='#555'; rx.font='bold 10px sans-serif'; rx.textAlign='center'; rx.fillText(sbf+"'",16+sbp/2,RH-24);
+  rx.fillStyle='#999'; rx.font='9px sans-serif'; rx.fillText('Scale in feet',16+sbp/2,RH-10);
+  rx.strokeStyle='#d0c8bc'; rx.lineWidth=2; rx.strokeRect(6,6,RW-12,RH-12);
+  rx.restore();
+  overlay.classList.add('show');
+}
+
+cv.addEventListener('mousemove',e=>{
+  const r=cv.getBoundingClientRect(); mX=e.clientX-r.left; mY=e.clientY-r.top;
+  if(ds){
+    if(ds.t==='pan'){panX=ds.px+(mX-ds.mx);panY=ds.py+(mY-ds.my);}
+    else if(ds.t==='move'){const dx=(mX-ds.mx)/sc,dy=(mY-ds.my)/sc;ds.r.ox=snap(ds.ox+dx);ds.r.oy=snap(ds.oy+dy);}
+    else if(ds.t==='vtx'){const w=tw(mX,mY);ds.r.pts[ds.i]={x:snap(w.x)-ds.r.ox,y:snap(w.y)-ds.r.oy};}
+    else if(ds.t==='edg'){const rm=ds.r,i=ds.i,bp=rm.pts[(i+1)%rm.pts.length];rm.pts.splice(i+1,0,{x:snap((rm.pts[i].x+bp.x)/2),y:snap((rm.pts[i].y+bp.y)/2)});ds={t:'vtx',r:rm,i:i+1,mx:mX,my:mY};}
+    else if(ds.t==='rot'){const cn=polyCen(ds.r),cc=tc(cn.x,cn.y);let ang=Math.atan2(mY-cc.y,mX-cc.x)-Math.atan2(ds.sy-cc.y,ds.sx-cc.x);if(!rotFree)ang=Math.round(ang/(Math.PI/12))*(Math.PI/12);ds.r.pts=rotatePts(ds.sp.map(p=>({...p})),ang);}
+    draw(); return;
+  }
+  if(tool==='sel'){
+    if(sel){if(hitRotHandle(sel,mX,mY)){cv.style.cursor='crosshair';return;}const vi=hitVertex(sel,mX,mY);cv.style.cursor=vi>=0?'crosshair':hitEdgeMid(sel,mX,mY)>=0?'cell':hitRoom(mX,mY)?'grab':'default';}
+    else cv.style.cursor=hitRoom(mX,mY)?'grab':'default';
+  }
+  if(drawPoly)draw();
+});
+
+cv.addEventListener('mousedown',e=>{
+  const r=cv.getBoundingClientRect(); const cmx=e.clientX-r.left,cmy=e.clientY-r.top;
+  if(e.button===1||(spaceDown&&e.button===0)||(tool==='pan'&&e.button===0)){e.preventDefault();ds={t:'pan',mx:cmx,my:cmy,px:panX,py:panY};cv.style.cursor='grabbing';return;}
+  if(e.button!==0)return;
+  if(tool==='sel'){
+    const hit=hitRoom(cmx,cmy);
+    if(hit&&sel===hit&&hitRotHandle(hit,cmx,cmy)){ds={t:'rot',r:hit,sx:cmx,sy:cmy,sp:hit.pts.map(p=>({...p}))};return;}
+    if(hit){
+      const vi=sel===hit?hitVertex(hit,cmx,cmy):-1,ei=vi<0&&sel===hit?hitEdgeMid(hit,cmx,cmy):-1;
+      if(vi>=0)ds={t:'vtx',r:hit,i:vi,mx:cmx,my:cmy};
+      else if(ei>=0)ds={t:'edg',r:hit,i:ei,mx:cmx,my:cmy};
+      else{sel=hit;ds={t:'move',r:hit,mx:cmx,my:cmy,ox:hit.ox,oy:hit.oy};cv.style.cursor='grabbing';showProps(hit);}
+    } else {sel=null;hideProps();}
+    draw();
+  } else if(tool==='poly'){
+    const w=tw(cmx,cmy);
+    if(!drawPoly){drawPoly=true;polyPts=[{x:snap(w.x),y:snap(w.y)}];}else polyPts.push({x:snap(w.x),y:snap(w.y)});
+    draw();
+  } else if(tool==='door'||tool==='win'){
+    const w=tw(cmx,cmy);markers.push({id:uid(),t:tool,x:snap(w.x),y:snap(w.y)});draw();
+  } else if(tool==='era'){
+    const hit=hitRoom(cmx,cmy);
+    if(hit){rooms=rooms.filter(r=>r!==hit);if(sel===hit){sel=null;hideProps();}draw();return;}
+    let best=null,bd=30;
+    markers.forEach(m=>{const c=tc(m.x,m.y),d=Math.hypot(c.x-cmx,c.y-cmy);if(d<bd){bd=d;best=m;}});
+    if(best){markers=markers.filter(m=>m!==best);draw();}
+  }
+});
+
+cv.addEventListener('mouseup',()=>{ds=null;if(tool!=='pan')cv.style.cursor='default';});
+cv.addEventListener('mouseleave',()=>{ds=null;});
+cv.addEventListener('dblclick',()=>{
+  if(tool==='poly'&&drawPoly&&polyPts.length>=3){
+    const ox=polyPts[0].x,oy=polyPts[0].y;
+    const nr={id:uid(),n:'New Room',c:'#808880',ox,oy,pts:polyPts.map(p=>({x:p.x-ox,y:p.y-oy})),p:1,cnt:true};
+    rooms.push(nr);sel=nr;showProps(nr);drawPoly=false;polyPts=[];draw();
+  }
+});
+
+cv.addEventListener('wheel',e=>{
+  e.preventDefault();
+  const r=cv.getBoundingClientRect();const cmx=e.clientX-r.left,cmy=e.clientY-r.top;
+  const d=e.deltaY>0?-0.09:0.09,ns=Math.max(0.08,Math.min(6,sc+d));
+  panX=cmx-(cmx-panX)*(ns/sc);panY=cmy-(cmy-panY)*(ns/sc);sc=ns;
+  document.getElementById('zl').textContent=Math.round(sc*100)+'%';draw();
+},{passive:false});
+
+document.addEventListener('keydown',e=>{
+  if(e.code==='Space'&&!e.repeat){spaceDown=true;cv.style.cursor='grab';}
+  if(e.code==='Escape'){drawPoly=false;polyPts=[];draw();}
+  if((e.code==='Delete'||e.code==='Backspace')&&sel&&document.activeElement.tagName!=='INPUT'){rooms=rooms.filter(r=>r!==sel);sel=null;hideProps();draw();}
+});
+document.addEventListener('keyup',e=>{if(e.code==='Space'){spaceDown=false;cv.style.cursor='default';}});
+
+function doZoom(d){const cx=cv.width/2,cy=cv.height/2,ns=Math.max(0.08,Math.min(6,sc+d));panX=cx-(cx-panX)*(ns/sc);panY=cy-(cy-panY)*(ns/sc);sc=ns;document.getElementById('zl').textContent=Math.round(sc*100)+'%';draw();}
+function fitAll(){
+  if(!rooms.length){sc=0.72;panX=80;panY=80;draw();return;}
+  let mnx=1e9,mny=1e9,mxx=-1e9,mxy=-1e9;
+  rooms.forEach(r=>r.pts.forEach(p=>{mnx=Math.min(mnx,p.x+r.ox);mny=Math.min(mny,p.y+r.oy);mxx=Math.max(mxx,p.x+r.ox);mxy=Math.max(mxy,p.y+r.oy);}));
+  const pad=70,ns=Math.min((cv.width-pad*2)/(mxx-mnx),(cv.height-pad*2)/(mxy-mny),5);
+  sc=ns;panX=pad-mnx*sc;panY=pad-mny*sc;
+  document.getElementById('zl').textContent=Math.round(sc*100)+'%';draw();
+}
+
+function saveLayout(){
+  const data=JSON.stringify({rooms,markers},null,2);
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));
+  a.download='tulsa-floorplan-'+new Date().toISOString().slice(0,10)+'.json';a.click();
+}
+function loadLayout(file){
+  const reader=new FileReader();
+  reader.onload=e=>{try{const data=JSON.parse(e.target.result);if(data.rooms)rooms=data.rooms;if(data.markers)markers=data.markers;sel=null;hideProps();fitAll();}catch{alert('Could not load file.');}};
+  reader.readAsText(file);
+}
+
+function showProps(r){
+  document.getElementById('r2-props').style.display='flex';
+  document.getElementById('r2-empty').style.display='none';
+  document.getElementById('p-name').value=r.n;
+  document.getElementById('p-phase').value=String(r.p);
+  document.getElementById('p-count').value=r.cnt?'1':'0';
+}
+function hideProps(){document.getElementById('r2-props').style.display='none';document.getElementById('r2-empty').style.display='inline';}
+
+document.querySelectorAll('.btn[data-t]').forEach(b=>{
+  b.addEventListener('click',()=>{
+    document.querySelectorAll('.btn[data-t]').forEach(x=>x.classList.remove('on'));
+    b.classList.add('on');tool=b.dataset.t;
+    if(tool!=='poly'){drawPoly=false;polyPts=[];}
+    cv.style.cursor=tool==='pan'?'grab':'crosshair';
+    const hints={sel:'↖ Select · drag to move · drag blue ● to reshape · drag orange ⊙ to rotate · Space+drag to pan',pan:'✋ Drag to pan · scroll=zoom',poly:'⬡ Click to add points · double-click to finish · Esc=cancel',door:'⌐ Click to place door swing',win:'▭ Click to place window',era:'✕ Click any room to delete instantly'};
+    document.getElementById('hint-bar').textContent=hints[tool]||'';draw();
+  });
+});
+document.querySelectorAll('.btn[data-ph]').forEach(b=>{
+  b.addEventListener('click',()=>{document.querySelectorAll('.btn[data-ph]').forEach(x=>x.classList.remove('on'));b.classList.add('on');phase=b.dataset.ph;draw();});
+});
+
+document.getElementById('b-minus').addEventListener('click',()=>doZoom(-0.12));
+document.getElementById('b-plus').addEventListener('click',()=>doZoom(0.12));
+document.getElementById('b-fit').addEventListener('click',fitAll);
+document.getElementById('b-png').addEventListener('click',()=>{const a=document.createElement('a');a.download='floorplan-'+Date.now()+'.png';a.href=cv.toDataURL();a.click();});
+document.getElementById('b-render').addEventListener('click',renderFloorPlan);
+document.getElementById('b-render-dl').addEventListener('click',()=>{const a=document.createElement('a');a.download='render-'+Date.now()+'.png';a.href=document.getElementById('render-canvas').toDataURL();a.click();});
+document.getElementById('b-render-close').addEventListener('click',()=>document.getElementById('render-overlay').classList.remove('show'));
+document.getElementById('b-save').addEventListener('click',saveLayout);
+document.getElementById('b-load').addEventListener('click',()=>document.getElementById('file-input').click());
+document.getElementById('file-input').addEventListener('change',e=>{if(e.target.files[0])loadLayout(e.target.files[0]);});
+document.getElementById('b-del').addEventListener('click',()=>{if(sel){rooms=rooms.filter(r=>r!==sel);sel=null;hideProps();draw();}});
+document.getElementById('p-name').addEventListener('input',()=>{if(sel){sel.n=document.getElementById('p-name').value;draw();}});
+document.getElementById('p-phase').addEventListener('change',()=>{if(sel){sel.p=parseInt(document.getElementById('p-phase').value);draw();}});
+document.getElementById('p-count').addEventListener('change',()=>{if(sel){sel.cnt=document.getElementById('p-count').value==='1';draw();}});
+document.getElementById('b-rot45').addEventListener('click',()=>{if(sel){sel.pts=rotatePts(sel.pts,Math.PI/4);draw();}});
+document.getElementById('b-rot15').addEventListener('click',()=>{if(sel){sel.pts=rotatePts(sel.pts,Math.PI/12);draw();}});
+document.getElementById('b-rot-ccw').addEventListener('click',()=>{if(sel){sel.pts=rotatePts(sel.pts,-Math.PI/12);draw();}});
+document.getElementById('b-rot-free').addEventListener('click',()=>{rotFree=!rotFree;document.getElementById('b-rot-free').textContent='⟳ Free: '+(rotFree?'ON':'OFF');document.getElementById('b-rot-free').classList.toggle('on',rotFree);});
+
+document.querySelectorAll('.pal-item').forEach(item=>{
+  item.addEventListener('dragstart',e=>{e.dataTransfer.setData('n',item.dataset.n);e.dataTransfer.setData('c',item.dataset.c);e.dataTransfer.setData('rw',item.dataset.w);e.dataTransfer.setData('rh',item.dataset.h);});
+});
+wrap.addEventListener('dragover',e=>e.preventDefault());
+wrap.addEventListener('drop',e=>{
+  e.preventDefault();
+  const r=cv.getBoundingClientRect();const cmx=e.clientX-r.left,cmy=e.clientY-r.top;
+  const rw=parseInt(e.dataTransfer.getData('rw')),rh=parseInt(e.dataTransfer.getData('rh'));
+  const w=tw(cmx,cmy);const ox=snap(w.x-rw/2),oy=snap(w.y-rh/2);
+  const rn=e.dataTransfer.getData('n');
+  const nr={id:uid(),n:rn,c:e.dataTransfer.getData('c'),ox,oy,pts:[{x:0,y:0},{x:rw,y:0},{x:rw,y:rh},{x:0,y:rh}],p:1,cnt:true};
+  if(['3-Car Garage','Covered Patio','Pool','Outdoor Kitchen','Outdoor Shower','Spa / Hot Tub'].includes(rn))nr.cnt=false;
+  if(['Pool','Covered Patio','Outdoor Kitchen','Spa / Hot Tub','Outdoor Shower'].includes(rn))nr.p=2;
+  if(['Guest Cottage','Bourbon Room','Fitness Area'].includes(rn))nr.p=3;
+  rooms.push(nr);sel=nr;showProps(nr);draw();
+});
+
+const ro=new ResizeObserver(()=>{const r=wrap.getBoundingClientRect();cv.width=Math.max(r.width,200);cv.height=Math.max(r.height,200);fitAll();});
+ro.observe(wrap);
+
+})();
+</script>
+</body>
+</html>
